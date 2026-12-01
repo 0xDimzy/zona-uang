@@ -1,0 +1,30 @@
+{
+  "name": "Zona Uang — Direktori Lapak",
+  "short_name": "Zona Uang",
+  "description": "Direktori lapak, jasa, jastip, top-up, dan jual-beli digital dalam satu tempat.",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#f5efe1",
+  "theme_color": "#f5efe1",
+  "categories": ["shopping", "business", "social"],
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
