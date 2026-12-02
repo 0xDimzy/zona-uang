@@ -1,10 +1,10 @@
 /* =========================================================
-   js/config.js — konfigurasi situs Zona Uang
+   js/config.js — konfigurasi situs Lapak Kini
    Ubah nilai di sini tanpa menyentuh logika aplikasi.
    ========================================================= */
 window.ZCONF = {
-  siteName: 'Zona Uang',
-  tagline: 'Direktori lapak',
+  siteName: 'Lapak Kini',
+  tagline: 'Direktori lapak harian',
   description: 'Lapak, jasa, dan jastip dari komunitas — dalam satu feed.',
 
   /* Nomor WhatsApp contoh (FIKSI, bukan nomor nyata). */
@@ -24,8 +24,8 @@ window.ZCONF = {
   dmBaseUrl: 'https://x.com/messages/compose?recipient=',
 
   /* Handle demo untuk halaman profil kosong */
-  demoHandle: 'zonauang',
+  demoHandle: 'lapakkini',
 
   /* Prefix kunci localStorage */
-  storagePrefix: 'zonauang.v1.'
+  storagePrefix: 'lapakkini.v1.'
 };

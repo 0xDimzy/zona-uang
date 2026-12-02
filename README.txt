@@ -1,50 +1,70 @@
-README — Zona Uang (situs statis direktori lapak)
+README — Lapak Kini (direktori lapak + login database)
 ====================================================
 
-Zona Uang adalah tiruan antarmuka direktori/feed lapak bergaya "marketplace dari
-postingan". Gaya visualnya dibuat sendiri dengan tema "stiker kertas": kertas
-bertitik, garis tinta tebal, bayangan keras tanpa blur, dan blok warna
-pink/kuning/biru/orange/ungu. Tidak menyalin nama, logo, atau isi situs mana pun.
-Konsep dan daftar fitur mengikuti permintaan pengguna dengan data fiktif.
+Lapak Kini adalah direktori lapak berbasis postingan dengan identitas dan desain
+sendiri. Tema editorial: gading, tinta, hijau tua, dan bata; tipografi serif
+untuk judul; garis rambut dan bayangan lembut. Tidak memakai motif stiker,
+blok warna terang, atau tata letak situs referensi. Konsep dan daftar fitur
+tetap mengikuti permintaan pengguna dengan data fiktif.
 
-Situs ini murni statis: tanpa build step, tanpa npm, tanpa server, tanpa
-dependency eksternal, dan memakai path relatif. Semua data disimpan di
-localStorage perangkat.
+Situs ini sekarang berjalan sebagai aplikasi server:
+- Frontend statis (HTML/CSS/JS) dilayani oleh Express.
+- Akun pengguna, sesi login, dan favorit disimpan di PostgreSQL.
+- Data lapak/toko masih dibuat lokal oleh generator di js/data.js.
+
+Tanpa DATABASE_URL, halaman tetap tampil, tetapi register/login akan menjawab
+503 dan favorit hanya tersimpan lokal di browser.
 
 
 1. ISI FOLDER
 -------------
 index.html                 Kerangka halaman (header, main, sheet, lightbox, nav)
 css/style.css              Seluruh tema, komponen, animasi, dan layout responsif
-js/config.js               Konfigurasi: nama situs, tagline, WhatsApp contoh,
-                           jumlah item per halaman, interval banner, base URL DM
+js/config.js               Konfigurasi tampilan, WhatsApp contoh, paginasi, DM
 js/data.js                 Data contoh + generator deterministik (40 toko, 322 post)
-js/app.js                  State, router hash, render per halaman, dan semua event
+js/app.js                  State, router hash, render, event, dan panggilan API
 manifest.webmanifest       Manifest PWA (start_url "./", display standalone)
 icons/icon.svg             Ikon aplikasi (SVG)
 icons/icon-maskable.svg    Ikon maskable untuk Android (SVG)
+server.js                  Express: API auth, favorit, static file
+package.json               Dependency server (express, pg)
+Dockerfile                 Image produksi Node 22 untuk deploy
+.dockerignore              File yang tidak ikut image
 
 
 2. CARA MENJALANKAN
 -------------------
-- Buka index.html langsung di browser (klik dua kali). Semua fitur jalan dari
-  file:// karena tidak ada fetch/modul ES.
-- Untuk mencoba di ponsel: taruh folder ini di web server statis apa pun
-  (GitHub Pages, Netlify, Cloudflare Pages, atau fitur preview aplikasi ini),
-  lalu buka alamatnya. Hash routing (#/...) bekerja tanpa konfigurasi server.
-- Tidak ada perintah instalasi yang perlu dijalankan.
+Prasyarat: Node.js 22+ dan database PostgreSQL.
+
+1. npm install
+2. Set connection string database:
+   DATABASE_URL="postgresql://user:password@host/db?sslmode=require"
+3. npm start
+4. Buka http://localhost:8080
+
+Database gratis yang mudah dipakai: Neon (https://neon.tech). Buat project,
+salin connection string, lalu pakai sebagai DATABASE_URL. Server membuat tabel
+users, sessions, dan favorites otomatis saat pertama kali dijalankan.
+
+Dengan Docker:
+1. docker build -t lapak-kini .
+2. docker run -p 8080:8080 -e DATABASE_URL="postgresql://..." lapak-kini
+
+Tanpa database, halaman dan feed tetap jalan, tetapi login/registrasi menampilkan
+pesan bahwa database belum tersambung.
 
 
 3. RUTE
 -------
-#/                     Beranda (feed lapak)
-#/landing              Halaman landing / penjelasan produk
+#/                     Landing page / halaman utama
+#/beranda              Feed lapak (aplikasi)
+#/landing              Alias landing page
 #/profil               Pencarian profil
 #/profil/handle        Profil akun
 #/toko                 Daftar toko (40 lapak)
 #/toko/handle          Halaman toko
 Alamat lain akan menampilkan halaman "Halaman tidak ditemukan" dengan tautan
-kembali ke beranda.
+kembali ke direktori.
 
 
 4. FITUR
@@ -73,8 +93,8 @@ kembali ke beranda.
   tidak terlalu panjang, batas 1000.
 - Header tetap (sticky) dan tidak ada bar pencarian melayang, supaya kartu
   tidak tertutup lapisan menu saat halaman di-scroll.
-- Navigasi bawah mengambang: Beranda, Profil, Toko, dan tombol Daftar (berubah
-  menjadi Akun setelah masuk). Item aktif memakai latar pink.
+- Navigasi bawah: Beranda, Profil, Toko, dan Daftar (berubah menjadi Akun
+  setelah masuk). Item aktif memakai warna bata.
 - Swipe Deck: satu kartu besar dengan keterangan "Geser kiri lewati · kanan buka
   (i/N)" dan tombol "Lewati (N) →". Mendukung sentuhan dan mouse (pointer events).
 - Sheet Filter: Kategori, Layanan & Brand populer (grid kartu berbadge huruf),
@@ -83,22 +103,22 @@ kembali ke beranda.
 - Sheet login: tab Masuk / Klaim Handle, prefix @ pada handle, PIN minimal 4
   digit, "Lupa PIN?", tombol "Masuk Sekarang →" dan "Klaim & Daftar Lapak →",
   serta tombol Akun X / Google yang dinonaktifkan dengan keterangan
-  "segera hadir".
+  "segera hadir". Akun dikirim ke API dan disimpan di PostgreSQL.
 - Tab Profil: pencarian handle + tombol Cek, skeleton loading, kartu profil
-  (banner, avatar, bio, lokasi, statistik), tab "Tweet Terbaru N", "#zonauang",
-  "#zonajajan", lalu daftar postingan.
+  (banner, avatar, bio, lokasi, statistik), tab "Tweet Terbaru N", "#lapakkini",
+  "#lapakbaru", lalu daftar postingan.
 - Tab Toko: kartu toko (avatar, verifikasi, badge Siap Order/Baru, chip kategori,
   jumlah lapak, bio, chip WhatsApp & website, tombol Profil / Salin handle / DM /
   Lihat Toko).
 - Halaman toko: breadcrumb, Salin Link, badge, DM & WhatsApp, tab Lapak /
-  Postingan / Testimoni, toolbar Segarkan dan chip Semua / #zonauang / #zonajajan.
+  Postingan / Testimoni, toolbar Segarkan dan chip Semua / #lapakkini / #lapakbaru.
 - Footer: keterangan "alat independen untuk edukasi, tidak berafiliasi dengan X"
   dan peringatan keamanan transaksi (rekening bersama/escrow, waspada penipuan).
-- Halaman landing (#/landing): hero dengan ilustrasi ponsel, marquee diagonal,
+- Halaman landing (#/): hero dengan ilustrasi ponsel, marquee diagonal,
   bagian masalah, grid fitur, showcase, langkah pemakaian, harga, tentang,
-  FAQ accordion, CTA akhir, dan footer berstripe. Dibuka lewat tombol "i" di
-  header atau tautan "Tentang Zona Uang" di footer. Semua teksnya deskriptif,
-  bukan klaim produk nyata.
+  FAQ accordion, CTA akhir, dan footer berstripe. Ini halaman pertama yang
+  terbuka; tombol "Masuk ke direktori" menuju feed di #/beranda. Bottom nav,
+  tombol info, dan refresh disembunyikan di landing supaya bersih.
 - Tombol Semua / Jual / Cari menampilkan jumlah dan langsung menyorot pilihan
   yang aktif; Filter di header menghitung juga Favorit; harga min/maks yang
   dikosongkan tidak lagi menyisakan filter tak terlihat.
@@ -116,15 +136,51 @@ Semua yang ada di js/data.js adalah contoh:
   (https://x.com/<handle>/status/<id>) sehingga tidak menuju postingan nyata.
 - Statistik hitungan balasan/repost/suka adalah angka acak yang deterministik.
 - "Lapak baru", waktu relatif, dan banner pembaruan adalah simulasi lokal.
-- Login hanya demo lokal: PIN disimpan sebagai teks di localStorage, tanpa
-  hashing, tanpa server, tanpa verifikasi ke X. Jangan dipakai untuk keperluan
-  sungguhan.
+- Akun pengguna BUKAN data tiruan: register/login memakai PostgreSQL dan PIN
+  di-hash dengan scrypt di server. Namun ini proyek contoh; jangan memakai PIN
+  penting atau data pribadi sungguhan.
+- Data lapak, toko, dan profil tetap fiktif; akun login tidak terhubung ke X.
 - Gambar postingan bukan foto; media dirender sebagai gradasi CSS dengan label.
 - Ikon aplikasi berupa SVG. Untuk Android sebaiknya buat PNG 192x192 dan
   512x512 dari icons/icon.svg.
 
 
-6. MENGHUBUNGKAN DATA ASLI
+6. DATABASE & LOGIN
+-------------------
+Tabel yang dibuat otomatis:
+- users      id, handle unik, name, pin_hash (scrypt), created_at
+- sessions   token_hash, user_id, expires_at, created_at
+- favorites  user_id, post_id, created_at
+
+Alur:
+1. Klaim Handle mengirim POST /api/auth/register.
+2. Masuk mengirim POST /api/auth/login.
+3. Server membuat token sesi acak, menyimpan hash-nya, dan mengirim cookie
+   zu_session (HttpOnly, SameSite=Lax, 30 hari, Secure di HTTPS).
+4. Frontend memanggil GET /api/auth/me saat dibuka untuk memulihkan sesi.
+5. Favorit disinkronkan ke POST/DELETE /api/favorites saat pengguna masuk;
+   favorit lokal yang sudah ada digabung lewat POST /api/favorites/bulk.
+
+Endpoint:
+GET    /api/health
+POST   /api/auth/register   { handle, pin, name? }
+POST   /api/auth/login      { handle, pin }
+POST   /api/auth/logout
+GET    /api/auth/me
+GET    /api/favorites
+POST   /api/favorites       { postId }
+DELETE /api/favorites/:postId
+POST   /api/favorites/bulk  { postIds: [] }
+
+Catatan keamanan:
+- PIN tidak pernah disimpan sebagai teks biasa; hash scrypt + salt acak.
+- Cookie sesi HttpOnly sehingga tidak bisa dibaca JavaScript.
+- Belum ada rate limit, verifikasi email, atau reset PIN. Untuk produksi,
+  tambahkan rate limit di endpoint auth dan pemulihan akun.
+- Jangan menaruh DATABASE_URL di js/config.js atau file frontend.
+
+
+7. MENGHUBUNGKAN DATA ASLI
 --------------------------
 Data asli memerlukan integrasi API resmi (misalnya X API dengan app dan token
 milikmu sendiri, atau backend/BFF milikmu). Langkah umum:
@@ -150,13 +206,13 @@ Selama langkah di atas belum dikerjakan, halaman tetap berjalan penuh dengan
 data contoh.
 
 
-7. MEMBUNGKUS KE APLIKASI ANDROID
+8. MEMBUNGKUS KE APLIKASI ANDROID
 ---------------------------------
 Ada dua cara umum. Keduanya memakai folder ini apa adanya; tidak ada build web.
 
 A. Capacitor (disarankan)
    1. Di komputer: npm install @capacitor/cli @capacitor/core && npx cap init
-      "Zona Uang" id.contoh.zonauang --web-dir=www
+      "Lapak Kini" id.contoh.lapakkini --web-dir=www
    2. Salin index.html, css/, js/, icons/, dan manifest.webmanifest ke folder www/
       (webDir yang dipilih pada langkah 1).
    3. npx cap add android
@@ -180,12 +236,14 @@ B. Android Studio WebView murni
       keluar aplikasi.
    6. Izin INTERNET hanya perlu bila nanti kamu menyambungkan API.
 
-Catatan Android: WebView memakai localStorage per aplikasi. Bila pengguna
-menghapus data aplikasi, favorit, filter, dan sesi demo akan ikut terhapus.
+Catatan Android: WebView memakai localStorage per aplikasi, dan akun login
+memerlukan server yang berjalan. Untuk Android, arahkan WebView ke alamat server
+(bukan file lokal) atau pakai Capacitor dengan server.url, agar cookie sesi
+dan API berfungsi. Favorit lokal tetap ikut terhapus bila data aplikasi dihapus.
 Tidak ada Haptic API di WebView; efek haptic tidak dipakai di proyek ini.
 
 
-8. CATATAN TEKNIS
+9. CATATAN TEKNIS
 -----------------
 - Target sentuh minimal 44px, safe-area inset dipakai untuk iPhone, dan layout
   desktop dibatasi kolom maksimal 480px di tengah.
@@ -193,5 +251,5 @@ Tidak ada Haptic API di WebView; efek haptic tidak dipakai di proyek ini.
 - Tidak ada window.open untuk fitur utama; tautan luar memakai <a target="_blank"
   rel="noopener">.
 - Prefers-reduced-motion dihormati.
-- Semua kunci localStorage berawalan "zonauang.v1." dan bisa dihapus lewat
+- Semua kunci localStorage berawalan "lapakkini.v1." dan bisa dihapus lewat
   pengaturan situs di browser.

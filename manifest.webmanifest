@@ -1,6 +1,6 @@
 {
-  "name": "Zona Uang — Direktori Lapak",
-  "short_name": "Zona Uang",
+  "name": "Lapak Kini — Direktori Lapak",
+  "short_name": "Lapak Kini",
   "description": "Direktori lapak, jasa, jastip, top-up, dan jual-beli digital dalam satu tempat.",
   "lang": "id",
   "dir": "ltr",
@@ -10,8 +10,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#f5efe1",
-  "theme_color": "#f5efe1",
+  "background_color": "#f2efe8",
+  "theme_color": "#f2efe8",
   "categories": ["shopping", "business", "social"],
   "icons": [
     {

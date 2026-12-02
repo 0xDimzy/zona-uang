@@ -1,5 +1,5 @@
 /* =========================================================
-   js/app.js — state, router, render, dan event Zona Uang.
+   js/app.js — state, router, render, dan event Lapak Kini.
    Tanpa framework, tanpa build step, tanpa jaringan.
    ========================================================= */
 (function () {
@@ -130,10 +130,35 @@
     return number && number.indexOf('http') === 0 ? number : (CONF.whatsapp.link || '#');
   }
 
+  function apiFetch(url, options) {
+    var opts = options || {};
+    var headers = opts.headers || {};
+    headers.Accept = 'application/json';
+    if (opts.body && !headers['Content-Type']) {
+      headers['Content-Type'] = 'application/json';
+    }
+    opts.headers = headers;
+    opts.credentials = 'same-origin';
+    return fetch(url, opts).then(function (res) {
+      return res.text().then(function (text) {
+        var data = {};
+        if (text) {
+          try { data = JSON.parse(text); } catch (e) { data = {}; }
+        }
+        if (!res.ok) {
+          var err = new Error(data.error || ('Permintaan gagal (' + res.status + ').'));
+          err.status = res.status;
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+
   /* =========================================================
      2. Penyimpanan lokal
      ========================================================= */
-  var PREFIX = CONF.storagePrefix || 'zonauang.v1.';
+  var PREFIX = CONF.storagePrefix || 'lapakkini.v1.';
   var LS = {
     favs: PREFIX + 'favs',
     session: PREFIX + 'session',
@@ -181,7 +206,7 @@
 
   var state = {
     ready: false,
-    route: { name: 'beranda', parts: [] },
+    route: { name: 'landing', parts: [] },
     filters: baseFilters(),
     shown: PAGE_SIZE,
     view: 'timeline',
@@ -606,145 +631,126 @@
 
   function footerHtml() {
     return '<footer class="site-footer">' +
-      '<p><strong>Zona Uang</strong> — alat independen untuk edukasi, tidak berafiliasi dengan X. Seluruh data pada situs ini adalah contoh (dummy).</p>' +
-      '<p><a class="footer-link" href="#/landing">Tentang Zona Uang →</a></p>' +
-      '<p class="footer-warn">Tips aman: gunakan rekening bersama / escrow, jangan mengirim uang langsung ke rekening pribadi, dan waspadai penipuan. <a href="#/" style="color:inherit;text-decoration:underline">kembali ke beranda</a></p>' +
+      '<p><strong>Lapak Kini</strong> — alat independen untuk edukasi, tidak berafiliasi dengan X. Seluruh data pada situs ini adalah contoh (dummy).</p>' +
+      '<p><a class="footer-link" href="#/">Tentang Lapak Kini →</a></p>' +
+      '<p class="footer-warn">Tips aman: gunakan rekening bersama / escrow, jangan mengirim uang langsung ke rekening pribadi, dan waspadai penipuan. <a href="#/beranda" style="color:inherit;text-decoration:underline">kembali ke beranda</a></p>' +
       '</footer>';
   }
 
   function landingHtml() {
-    function tile(color, glyph) {
-      return '<span class="l-icon l-icon--' + color + '" aria-hidden="true">' + glyph + '</span>';
-    }
-    var marquee = '';
-    for (var m = 0; m < 2; m++) {
-      marquee += '<span>Top-up ✦ Desain ✦ Sosmed ✦ Jastip ✦ Gaming ✦ Jasa &amp; Rekber ✦ </span>';
-    }
+    var counts = {};
+    D.categories.forEach(function (c) {
+      counts[c.id] = D.posts.filter(function (p) { return p.cat === c.id; }).length;
+    });
 
-    var features = [
-      ['yellow', '≡', 'Feed lapak', 'Postingan lapak tampil berurutan, mudah dipindai.'],
-      ['blue', '⌕', 'Filter cepat', 'Cari judul, isi, handle, kategori, dan rentang harga.'],
-      ['pink', '♥', 'Simpan favorit', 'Tandai lapak menarik, buka lagi kapan saja.'],
-      ['purple', '✓', 'Toko terverifikasi', 'Lihat identitas, kontak, dan jumlah lapak tiap toko.']
-    ].map(function (f, i) {
-      return '<article class="l-card' + (i === 0 ? ' l-card--feature' : '') + '">' +
-        tile(f[0], f[1]) +
-        '<h3>' + f[2] + '</h3><p>' + f[3] + '</p>' +
-        (i === 0 ? '<span class="l-pill l-pill--yellow">PALING SERING DIPAKAI</span>' : '') +
-        '</article>';
+    var indexRows = D.categories.slice(0, 5).map(function (c, i) {
+      return '<li><span>' + ('0' + (i + 1)).slice(-2) + '</span><a href="#/beranda">' + esc(c.label) + '</a><b>' + counts[c.id] + '</b></li>';
+    }).join('');
+
+    var catLinks = D.categories.map(function (c) {
+      return '<a href="#/beranda">' + esc(c.label) + '<sup>' + counts[c.id] + '</sup></a>';
+    }).join('');
+
+    var featured = D.posts.filter(function (p) { return p.price !== null; }).slice(0, 3).map(function (p) {
+      return '<a class="lp-item" href="#/profil/' + esc(p.handle) + '">' +
+        '<span class="lp-item-cat">' + esc(p.catLabel) + '</span>' +
+        '<h3>' + esc(p.title) + '</h3>' +
+        '<p class="lp-item-meta">@' + esc(p.handle) + ' · ' + relTime(p.minutesAgo) + '</p>' +
+        '<div class="lp-item-foot"><span>' + esc(formatRupiah(p.price)) + '</span><span>Lihat →</span></div>' +
+        '</a>';
     }).join('');
 
     var faqs = [
-      ['Apakah Zona Uang menyimpan uang atau memproses pembayaran?', 'Tidak. Zona Uang hanya direktori dan alat penelusuran. Transaksi dilakukan langsung antara pengguna dengan pihak yang bersangkutan.'],
-      ['Apakah data lapak di sini data asli?', 'Tidak. Seluruh nama, handle, harga, dan postingan adalah data contoh yang dibuat secara deterministik.'],
-      ['Bagaimana cara menyambung data asli?', 'Perlu integrasi API resmi dari penyedia data, lalu mengganti generator di js/data.js dengan hasil API tersebut.'],
-      ['Apakah akun dan PIN saya aman?', 'Ini demo lokal. Masuk dan PIN hanya disimpan di perangkat melalui localStorage, tanpa server atau autentikasi sungguhan.'],
-      ['Apakah bisa dipakai sebagai aplikasi Android?', 'Bisa. Folder statis ini dapat dibungkus dengan Capacitor atau WebView; langkahnya ada di README.txt.'],
-      ['Bagaimana jika terjadi sengketa transaksi?', 'Gunakan rekening bersama atau escrow, simpan bukti, dan waspadai penipuan. Zona Uang tidak menjamin transaksi.']
-    ].map(function (q, i) {
-      return '<details class="l-faq"><summary><span class="l-faq-num">' + String(i + 1).padStart(2, '0') + '</span><span>' + q[0] + '</span><b>+</b></summary><p>' + q[1] + '</p></details>';
+      ['Apa itu Lapak Kini?', 'Direktori lapak berbasis postingan. Kami mengumpulkan lapak jual, cari, jasa, dan jastip dalam satu indeks yang bisa disaring.'],
+      ['Apakah transaksi diproses di sini?', 'Tidak. Lapak Kini hanya alat penelusuran. Pembayaran dan kesepakatan dilakukan langsung antara pembeli dan penjual.'],
+      ['Apakah data lapak sudah asli?', 'Belum. Seluruh lapak, toko, harga, dan handle di versi ini adalah data contoh yang dibuat deterministik.'],
+      ['Bagaimana akun dan PIN disimpan?', 'Akun tersimpan di PostgreSQL, PIN di-hash dengan scrypt, dan sesi memakai cookie HttpOnly. Ini proyek contoh; jangan pakai PIN penting.'],
+      ['Bisakah dipakai sebagai aplikasi Android?', 'Bisa. Frontend dapat dibungkus Capacitor atau WebView, tetapi login memerlukan server dan database yang berjalan.'],
+      ['Bagaimana menghindari penipuan?', 'Gunakan rekening bersama atau escrow, simpan bukti transaksi, dan jangan mengirim uang langsung ke rekening pribadi.']
+    ].map(function (row, i) {
+      return '<details class="lp-faq"><summary><span>' + ('0' + (i + 1)).slice(-2) + '</span>' + esc(row[0]) + '<b>+</b></summary><p>' + esc(row[1]) + '</p></details>';
     }).join('');
 
-    return '<div class="landing">' +
-      '<section class="l-hero">' +
-      '<div class="l-hero-copy">' +
-      '<span class="l-eyebrow">DIREKTORI LAPAK DIGITAL</span>' +
-      '<h1>Cari lapak, jasa, dan jastip <span class="l-outline">dalam satu tempat.</span></h1>' +
-      '<p>Feed lapak, filter harga, toko, dan profil dalam satu halaman yang enak dipakai di layar ponsel.</p>' +
-      '<div class="l-cta-row">' +
-      '<a class="l-btn l-btn--pink" href="#/">Mulai jelajah lapak →</a>' +
-      '<a class="l-btn l-btn--white" href="#/toko">Lihat daftar toko</a>' +
+    return '<div class="lp">' +
+      '<section class="lp-hero">' +
+      '<div class="lp-hero-copy">' +
+      '<span class="lp-eyebrow">DIREKTORI LAPAK INDONESIA</span>' +
+      '<h1>Cari lapak <em>tanpa berisik.</em></h1>' +
+      '<p>Satu indeks untuk lapak jual, cari, jasa, dan jastip. Dibaca cepat, disaring jelas, tanpa perlu membuka sepuluh tab.</p>' +
+      '<div class="lp-actions">' +
+      '<a class="lp-btn lp-btn--primary" href="#/beranda">Jelajahi direktori <span>→</span></a>' +
+      '<a class="lp-btn lp-btn--link" href="#/toko">Lihat 40 toko</a>' +
       '</div>' +
-      '<div class="l-stickers"><span class="l-sticker">DATA CONTOH</span><span class="l-sticker l-sticker--yellow">DEMO LOKAL</span></div>' +
+      '<div class="lp-stats">' +
+      '<div><strong>' + D.posts.length + '</strong><span>lapak contoh</span></div>' +
+      '<div><strong>' + D.stores.length + '</strong><span>toko terdaftar</span></div>' +
+      '<div><strong>' + D.categories.length + '</strong><span>kategori</span></div>' +
       '</div>' +
-      '<div class="l-hero-art" aria-hidden="true">' +
-      '<div class="l-phone"><div class="l-phone-top"><span>ZONA UANG</span><span>● ● ●</span></div>' +
-      '<div class="l-phone-search">Cari apa hari ini? …</div>' +
-      '<div class="l-phone-chip">Semua <b>322</b></div>' +
-      '<div class="l-phone-row"><span class="l-phone-ava">WN</span><div><b>Warung Nusa</b><small>@warungnusa</small></div></div>' +
-      '<div class="l-phone-price">Rp 122.500</div>' +
-      '<div class="l-phone-lines"><i></i><i></i><i></i></div>' +
-      '</div><span class="l-hero-star">✦</span>' +
+      '</div>' +
+      '<aside class="lp-index" aria-label="Indeks kategori">' +
+      '<div class="lp-index-head"><span>INDEKS HARI INI</span><span>01—05</span></div>' +
+      '<h2>Kategori yang paling dicari.</h2>' +
+      '<ol>' + indexRows + '</ol>' +
+      '<div class="lp-index-foot"><span>Diperbarui lokal</span><span class="lp-mark">LK</span></div>' +
+      '</aside>' +
+      '</section>' +
+
+      '<nav class="lp-catbar" aria-label="Kategori">' + catLinks + '</nav>' +
+
+      '<section class="lp-section lp-featured">' +
+      '<div class="lp-section-head"><div><span class="lp-eyebrow">PILIHAN HARI INI</span><h2>Lapak yang layak dibuka.</h2></div><a class="lp-link" href="#/beranda">Semua lapak →</a></div>' +
+      '<div class="lp-items">' + featured + '</div>' +
+      '</section>' +
+
+      '<section class="lp-dark">' +
+      '<div class="lp-section-head"><div><span class="lp-eyebrow lp-eyebrow--light">KENAPA LAPAK KINI</span><h2>Ramai boleh. Berantakan jangan.</h2></div></div>' +
+      '<div class="lp-cols">' +
+      '<div><span>01</span><h3>Satu indeks</h3><p>Jual, cari, jasa, dan jastip dibaca dengan aturan yang sama. Tidak perlu menebak ada di mana.</p></div>' +
+      '<div><span>02</span><h3>Filter yang jujur</h3><p>Kategori, tipe, harga, dan urutan bekerja bersama. Angka hasil berubah mengikuti pilihanmu.</p></div>' +
+      '<div><span>03</span><h3>Toko terlihat utuh</h3><p>Profil, kontak, jumlah lapak, dan testimoni tersusun dalam satu halaman toko.</p></div>' +
       '</div>' +
       '</section>' +
 
-      '<div class="l-marquee" aria-hidden="true"><div class="l-marquee-track">' + marquee + marquee + '</div></div>' +
-
-      '<section class="l-band l-band--dark">' +
-      '<span class="l-eyebrow l-eyebrow--light">BIKIN PENCARIAN LAPAK LEBIH TENANG</span>' +
-      '<h2>Tiga hal yang sering bikin pusing.</h2>' +
-      '<div class="l-problems">' +
-      '<div class="l-problem">' + tile('yellow', '≡') + '<b>Lapak bertebaran</b><span>Info tersebar di banyak tempat.</span></div>' +
-      '<div class="l-problem">' + tile('blue', '⌕') + '<b>Filter nggak jelas</b><span>Sulit membedakan jual, cari, dan kategori.</span></div>' +
-      '<div class="l-problem">' + tile('pink', '♥') + '<b>Simpan mana?</b><span>Lapak menarik gampang terlewat.</span></div>' +
-      '</div><p class="l-band-note">Zona Uang bantu tiga-tiganya.</p>' +
+      '<section class="lp-section">' +
+      '<div class="lp-section-head"><div><span class="lp-eyebrow">CARA PAKAI</span><h2>Tiga langkah, tanpa upacara.</h2></div></div>' +
+      '<div class="lp-steps">' +
+      '<div><span>01</span><h3>Cari</h3><p>Ketik kata kunci atau mulai dari kategori. Pencarian membaca judul, isi, handle, dan toko.</p></div>' +
+      '<div><span>02</span><h3>Saring</h3><p>Pilih jual atau cari, tentukan rentang harga, lalu urutkan dari yang terbaru atau termurah.</p></div>' +
+      '<div><span>03</span><h3>Simpan</h3><p>Tandai lapak dengan hati. Favorit tersimpan di akun dan bisa dibuka lagi kapan saja.</p></div>' +
+      '</div>' +
       '</section>' +
 
-      '<section class="l-section">' +
-      '<span class="l-eyebrow">FITUR LENGKAP</span>' +
-      '<h2>Satu halaman, semua urusan lapak.</h2>' +
-      '<p class="l-lead">Dari cari ide sampai simpan favorit, semuanya bisa langsung dicoba.</p>' +
-      '<div class="l-grid">' + features + '</div>' +
+      '<section class="lp-section lp-seller-wrap">' +
+      '<div class="lp-seller">' +
+      '<div><span class="lp-eyebrow">UNTUK PENJUAL</span><h2>Punya lapak? Taruh di indeks.</h2><p>Klaim handle, lengkapi profil toko, dan biarkan lapakmu ditemukan lewat pencarian yang rapi.</p></div>' +
+      '<div class="lp-seller-actions"><button class="lp-btn lp-btn--primary" type="button" data-act="login-open">Klaim handle <span>→</span></button><a class="lp-btn lp-btn--link" href="#/beranda">Lihat direktori</a></div>' +
+      '</div>' +
       '</section>' +
 
-      '<section class="l-section l-section--white">' +
-      '<div class="l-showcase">' +
-      '<span class="l-eyebrow">LIHAT APLIKASINYA</span>' +
-      '<h2>Yang penting langsung kelihatan.</h2>' +
-      '<p class="l-lead">Gaya tampilan bisa diganti, info penting tetap di depan mata.</p>' +
-      '<div class="l-tabs"><span class="is-active">Timeline</span><span>Swipe</span><span>Filter</span><span>Toko</span></div>' +
-      '<div class="l-show-card"><div class="l-show-copy"><span>01 / 04</span><h3>Lapak mudah dipindai.</h3><p>Judul, harga, kategori, dan kontak tersusun rapi di satu kartu.</p><span class="l-pill l-pill--yellow">COCOK UNTUK JAM RAMAI</span></div>' +
-      '<div class="l-show-art"><div class="l-show-bar"><b>ZONA UANG</b><span>✦ ✦ ✦</span></div><div class="l-show-cols"><div><i></i><i></i><i></i></div><div><i></i><i></i></div></div></div></div>' +
-      '</div></section>' +
-
-      '<section class="l-section">' +
-      '<div class="l-steps-wrap">' +
-      '<div class="l-start"><span class="l-micro">DARI BUKA KE SIMPAN</span><span class="l-corner">SETUP / 01</span>' +
-      '<h2>Mulai dari nol. <span class="l-outline">Berakhir di favorit.</span></h2>' +
-      '<p>Tidak perlu daftar dulu. Coba jelajahi direktori ini lewat tiga langkah singkat.</p>' +
-      '<div class="l-ruler"><i></i><i></i><i></i></div></div>' +
-      '<div class="l-steps"><div class="l-steps-head"><span>ALUR MULAI</span><span>ZONA UANG / 3 LANGKAH</span></div>' +
-      '<div class="l-step"><b>01</b><span class="l-icon l-icon--blue">⌕</span><div><small>CARI</small><strong>Cari lapak yang dibutuhkan</strong><span>Ketik kata kunci atau pilih kategori.</span></div></div>' +
-      '<div class="l-step"><b>02</b><span class="l-icon l-icon--orange">≡</span><div><small>KURASI</small><strong>Saring dengan filter</strong><span>Atur tipe, harga, dan urutan hasil.</span></div></div>' +
-      '<div class="l-step"><b>03</b><span class="l-icon l-icon--pink">♥</span><div><small>SIMPAN</small><strong>Tandai favorit</strong><span>Tekan hati agar lapak mudah ditemukan lagi.</span></div></div>' +
-      '<div class="l-steps-foot"><span>SIAP DIPAKAI</span><span>→ JELAJAHI LAPAK</span></div></div>' +
-      '</div></section>' +
-
-      '<section class="l-section">' +
-      '<span class="l-eyebrow">AKSES TRANSPARAN</span>' +
-      '<h2>Mulai gratis, data nyata menyusul.</h2>' +
-      '<div class="l-prices">' +
-      '<div class="l-price"><span class="l-eyebrow">DEMO</span><h3>Mulai tanpa biaya</h3><div class="l-price-value">Rp0 <small>/selamanya</small></div><hr>' +
-      '<ul><li>✓ 322 postingan contoh</li><li>✓ 40 toko fiktif</li><li>✓ Semua filter dan favorit</li><li>✓ Bisa dibungkus ke Android</li></ul>' +
-      '<a class="l-btn l-btn--pink" href="#/">Coba sekarang</a></div>' +
-      '<div class="l-price l-price--orange"><span class="l-corner">BUTUH API RESMI</span><span class="l-eyebrow">DATA LANGSUNG</span><h3>Lebih luas dengan data asli</h3><div class="l-price-value">API <small>/butuh integrasi</small></div><hr>' +
-      '<ul><li class="l-locked">✓ Feed postingan langsung</li><li class="l-locked">✓ Toko dan profil asli</li><li class="l-locked">✓ Autentikasi sungguhan</li><li class="l-locked">✓ Statistik waktu nyata</li></ul>' +
-      '<a class="l-btn l-btn--pink" href="#/landing">Segera hadir</a></div>' +
-      '</div></section>' +
-
-      '<section class="l-section l-section--white">' +
-      '<div class="l-about"><div><span class="l-eyebrow">TENTANG ZONA UANG</span><h2>Direktori boleh ramai. Pencarian harus tetap sederhana.</h2><p class="l-lead">Zona Uang adalah contoh antarmuka direktori lapak berbasis postingan. Semua isinya fiktif dan dibuat untuk keperluan edukasi.</p></div>' +
-      '<div class="l-about-cards"><div class="l-about-card l-about-card--yellow"><small>UNGGULAN / 01</small><b>Cepat dipindai.</b><p>Kartu lapak memuat harga, kategori, dan kontak dalam satu pandangan.</p></div>' +
-      '<div class="l-about-card l-about-card--blue"><small>UNGGULAN / 02</small><b>Mudah dirapi.</b><p>Filter, mode geser, dan favorit menjaga hasil tetap relevan.</p></div></div></div>' +
-      '<div class="l-beta"><span class="l-eyebrow">SIAP DIBUNGKUS KE ANDROID</span><h2>Mau dipakai sebagai aplikasi?</h2><p>Folder statis ini bisa dibungkus dengan Capacitor atau WebView. Caranya ada di README.txt.</p><a class="l-btn l-btn--white" href="#/">Kembali ke direktori</a></div>' +
+      '<section class="lp-section lp-faq-section">' +
+      '<div class="lp-faq-intro"><span class="lp-eyebrow">PERTANYAAN UMUM</span><h2>Yang perlu diketahui sebelum mulai.</h2><p>Jawaban singkat soal data, akun, dan keamanan transaksi.</p></div>' +
+      '<div class="lp-faq-list">' + faqs + '</div>' +
       '</section>' +
 
-      '<section class="l-section">' +
-      '<div class="l-faq-wrap"><div class="l-faq-head"><span class="l-eyebrow">PERTANYAAN SEBELUM MULAI</span><h2>Yang biasanya ditanya pengguna.</h2><p class="l-lead">Jawaban singkat soal pemakaian, data, dan keamanan.</p></div>' +
-      '<div class="l-faq-grid">' + faqs + '</div></div>' +
+      '<section class="lp-cta">' +
+      '<span class="lp-eyebrow lp-eyebrow--light">MULAI DARI SATU PENCARIAN</span>' +
+      '<h2>Temukan lapak berikutnya.</h2>' +
+      '<p>Semua fitur bisa dicoba tanpa daftar. Akun hanya diperlukan untuk menyimpan favorit.</p>' +
+      '<a class="lp-btn lp-btn--cream" href="#/beranda">Buka direktori <span>→</span></a>' +
       '</section>' +
-
-      '<section class="l-final"><span class="l-eyebrow">SIAP MULAI?</span><h2>Coba cari lapak hari ini.</h2><p>Semua fitur bisa dicoba langsung, tanpa daftar dan tanpa server.</p><a class="l-btn l-btn--dark" href="#/">Buka direktori →</a></section>' +
       landingFooter() +
       '</div>';
   }
 
   function landingFooter() {
-    return '<footer class="l-footer"><div class="l-stripe"><i></i><i></i><i></i><i></i><i></i></div>' +
-      '<div class="l-footer-grid"><div><h3>Zona Uang</h3><p>Direktori lapak edukatif untuk eksplorasi.</p></div>' +
-      '<div><h4>Jelajahi</h4><a href="#/">Beranda</a><a href="#/toko">Toko</a><a href="#/profil">Profil</a><a href="#/landing">Tentang</a></div>' +
-      '<div><h4>Catatan</h4><span>Data fiktif</span><span>Tanpa afiliasi X</span><span>Gunakan escrow</span></div></div>' +
-      '<div class="l-footer-end">© 2026 Zona Uang — alat independen untuk edukasi</div></footer>';
+    return '<footer class="lp-footer">' +
+      '<div class="lp-footer-grid">' +
+      '<div><h3>Lapak Kini</h3><p>Direktori lapak harian untuk jual, cari, jasa, dan jastip.</p></div>' +
+      '<div><h4>Jelajahi</h4><a href="#/beranda">Direktori</a><a href="#/toko">Toko</a><a href="#/profil">Profil</a><a href="#/">Tentang</a></div>' +
+      '<div><h4>Catatan</h4><span>Data contoh</span><span>Tidak berafiliasi dengan X</span><span>Gunakan escrow</span></div>' +
+      '</div>' +
+      '<div class="lp-footer-end"><span>© 2026 Lapak Kini</span><span>Dibuat untuk eksplorasi</span></div>' +
+      '</footer>';
   }
 
   function berandaHtml() {
@@ -781,7 +787,7 @@
     return '<div class="profile-search">' +
       '<div class="search' + (state.profil.handle ? ' has-value' : '') + '">' +
       '<svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
-      '<input id="profilField" type="search" placeholder="Cari handle, mis. ' + esc(CONF.demoHandle || 'zonauang') + '" value="' + esc(state.profil.handle) + '" autocomplete="off" enterkeyhint="search" aria-label="Cari handle" />' +
+      '<input id="profilField" type="search" placeholder="Cari handle, mis. ' + esc(CONF.demoHandle || 'lapakkini') + '" value="' + esc(state.profil.handle) + '" autocomplete="off" enterkeyhint="search" aria-label="Cari handle" />' +
       '<button class="search-clear" type="button" data-act="profil-clear" aria-label="Hapus">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
       '</button>' +
@@ -793,8 +799,8 @@
   function profilTabsHtml(profile, posts) {
     var tabs = [
       { id: 'terbaru', label: 'Tweet Terbaru ' + posts.length },
-      { id: 'zonauang', label: '#zonauang ' + posts.filter(function (p) { return p.body.indexOf('#zonauang') !== -1; }).length },
-      { id: 'zonajajan', label: '#zonajajan ' + posts.filter(function (p) { return p.body.indexOf('#zonajajan') !== -1; }).length }
+      { id: 'lapakkini', label: '#lapakkini ' + posts.filter(function (p) { return p.body.indexOf('#lapakkini') !== -1; }).length },
+      { id: 'lapakbaru', label: '#lapakbaru ' + posts.filter(function (p) { return p.body.indexOf('#lapakbaru') !== -1; }).length }
     ];
     return '<div class="tabs" role="tablist">' + tabs.map(function (t) {
       return '<button type="button" role="tab" class="tab' + (state.profil.tab === t.id ? ' is-active' : '') + '" data-act="profil-tab" data-tab="' + t.id + '" aria-selected="' + (state.profil.tab === t.id) + '">' + esc(t.label) + '</button>';
@@ -807,22 +813,22 @@
     var handle = String(state.profil.handle || '').replace(/^@/, '').toLowerCase();
     if (!handle) {
       return '<div class="page-pad">' +
-        emptyHtml('Cari profil lapak', 'Masukkan handle untuk melihat profil, statistik, dan postingannya. Contoh: ' + (CONF.demoHandle || 'zonauang') + '.', 'Lihat contoh profil', 'profil-demo') +
+        emptyHtml('Cari profil lapak', 'Masukkan handle untuk melihat profil, statistik, dan postingannya. Contoh: ' + (CONF.demoHandle || 'lapakkini') + '.', 'Lihat contoh profil', 'profil-demo') +
         '</div>';
     }
 
     var prof = D.storeByHandle(handle);
     if (!prof) {
       return '<div class="page-pad">' +
-        emptyHtml('Profil tidak ditemukan', 'Tidak ada akun @' + handle + ' di direktori ini. Coba handle lain.', 'Coba ' + (CONF.demoHandle || 'zonauang'), 'profil-demo') +
+        emptyHtml('Profil tidak ditemukan', 'Tidak ada akun @' + handle + ' di direktori ini. Coba handle lain.', 'Coba ' + (CONF.demoHandle || 'lapakkini'), 'profil-demo') +
         '</div>';
     }
 
     var posts = D.postsByHandle(prof.handle);
     var tab = state.profil.tab;
     var shown = posts.filter(function (p) {
-      if (tab === 'zonauang') { return p.body.indexOf('#zonauang') !== -1; }
-      if (tab === 'zonajajan') { return p.body.indexOf('#zonajajan') !== -1; }
+      if (tab === 'lapakkini') { return p.body.indexOf('#lapakkini') !== -1; }
+      if (tab === 'lapakbaru') { return p.body.indexOf('#lapakbaru') !== -1; }
       return true;
     });
 
@@ -941,14 +947,14 @@
 
     var base = tab === 'lapak' ? lapak : all;
     var list = base.filter(function (p) {
-      if (filterTag === 'zonauang') { return p.body.indexOf('#zonauang') !== -1; }
-      if (filterTag === 'zonajajan') { return p.body.indexOf('#zonajajan') !== -1; }
+      if (filterTag === 'lapakkini') { return p.body.indexOf('#lapakkini') !== -1; }
+      if (filterTag === 'lapakbaru') { return p.body.indexOf('#lapakbaru') !== -1; }
       return true;
     });
 
     var wa = s.wa && s.wa.link ? s.wa.link : (CONF.whatsapp.link || '#');
 
-    var html = '<div class="crumbs"><a href="#/">Beranda</a><span>/</span><a href="#/toko">Toko</a><span>/</span><span>@' + esc(s.handle) + '</span></div>';
+    var html = '<div class="crumbs"><a href="#/beranda">Beranda</a><span>/</span><a href="#/toko">Toko</a><span>/</span><span>@' + esc(s.handle) + '</span></div>';
 
     html += '<section class="store-hero" style="' + avatarStyle(s.hue) + '">' +
       '<div class="store-top">' +
@@ -990,8 +996,8 @@
         '</div>';
       html += '<div class="filters-row">' +
         '<button type="button" class="chip' + (filterTag === 'semua' ? ' is-active' : '') + '" data-act="store-filter" data-filter="semua">Semua</button>' +
-        '<button type="button" class="chip' + (filterTag === 'zonauang' ? ' is-active' : '') + '" data-act="store-filter" data-filter="zonauang">#zonauang</button>' +
-        '<button type="button" class="chip' + (filterTag === 'zonajajan' ? ' is-active' : '') + '" data-act="store-filter" data-filter="zonajajan">#zonajajan</button>' +
+        '<button type="button" class="chip' + (filterTag === 'lapakkini' ? ' is-active' : '') + '" data-act="store-filter" data-filter="lapakkini">#lapakkini</button>' +
+        '<button type="button" class="chip' + (filterTag === 'lapakbaru' ? ' is-active' : '') + '" data-act="store-filter" data-filter="lapakbaru">#lapakbaru</button>' +
         '</div>';
       html += '<div class="feed" style="padding-top:12px">' +
         (list.length ? list.map(function (p) { return postCard(p); }).join('') : emptyHtml('Belum ada lapak di tab ini', 'Coba tab lain atau filter Semua.', '', '')) +
@@ -1009,7 +1015,7 @@
     return '<div class="notfound">' +
       '<h1>Halaman tidak ditemukan</h1>' +
       '<p>Alamat <code>' + esc(location.hash || '#/') + '</code> tidak dikenali. Mungkin tautannya salah atau sudah berubah.</p>' +
-      '<a class="btn-primary" href="#/">Kembali ke beranda</a>' +
+      '<a class="btn-primary" href="#/beranda">Kembali ke direktori</a>' +
       '</div>';
   }
 
@@ -1253,7 +1259,7 @@
         '<p class="form-error" id="loginError" hidden></p>' +
         '<button class="btn-primary" type="submit">Klaim &amp; Daftar Lapak →</button>' +
         oauth +
-        '<p class="form-note">Ini demo lokal: akun hanya tersimpan di localStorage perangkat ini, tidak ada autentikasi sungguhan dan tidak terhubung ke X.</p>' +
+        '<p class="form-note">Akun disimpan di database server. PIN di-hash dengan scrypt, tidak pernah disimpan sebagai teks biasa. Jangan pakai PIN yang sama dengan akun pentingmu.</p>' +
         '</form>';
     } else {
       form = '<form class="login-form" id="loginForm" novalidate>' +
@@ -1261,12 +1267,12 @@
         '<div class="input-wrap"><span class="prefix">@</span><input id="loginHandle" name="handle" type="text" placeholder="handlekamu" autocomplete="username" autocapitalize="none" spellcheck="false" value="' + esc(state.login.handle || '') + '" /></div></div>' +
         '<div class="field"><label for="loginPin">PIN Akses</label>' +
         '<div class="input-wrap"><input id="loginPin" name="pin" type="password" inputmode="numeric" maxlength="12" placeholder="Minimal 4 digit" autocomplete="current-password" /></div></div>' +
-        '<div class="form-row"><span class="tiny muted">PIN hanya disimpan di perangkat ini.</span>' +
+        '<div class="form-row"><span class="tiny muted">PIN diverifikasi oleh server.</span>' +
         '<button type="button" class="link-btn" data-act="forgot-pin">Lupa PIN?</button></div>' +
         '<p class="form-error" id="loginError" hidden></p>' +
         '<button class="btn-primary" type="submit">Masuk Sekarang →</button>' +
         oauth +
-        '<p class="form-note">Demo lokal tanpa server. Belum punya akun? Pakai tab <strong>Klaim Handle</strong> untuk membuat sesi contoh.</p>' +
+        '<p class="form-note">Sesi disimpan sebagai cookie HttpOnly. Belum punya akun? Pakai tab <strong>Klaim Handle</strong>.</p>' +
         '</form>';
     }
 
@@ -1278,6 +1284,19 @@
     if (!box) { return; }
     box.textContent = msg || '';
     if (msg) { box.removeAttribute('hidden'); } else { box.setAttribute('hidden', 'hidden'); }
+  }
+
+  function setFormBusy(form, busy) {
+    var btn = form ? form.querySelector('button[type="submit"]') : null;
+    if (!btn) { return; }
+    if (busy) {
+      btn.setAttribute('data-label', btn.textContent);
+      btn.disabled = true;
+      btn.textContent = 'Memproses…';
+    } else {
+      btn.disabled = false;
+      if (btn.getAttribute('data-label')) { btn.textContent = btn.getAttribute('data-label'); }
+    }
   }
 
   function renderAccountSheet() {
@@ -1301,7 +1320,7 @@
       '<a class="option" href="#/toko/' + esc(handle) + '" data-act="sheet-close" style="justify-content:center">Halaman Toko</a>' +
       '<button class="option" type="button" data-act="logout" style="justify-content:center">Keluar</button>' +
       '</div>' +
-      '<p class="form-note" style="margin-top:12px">Sesi demo disimpan di localStorage. Tidak ada data yang dikirim ke server.</p>';
+      '<p class="form-note" style="margin-top:12px">Sesi login disimpan sebagai cookie HttpOnly. Akun dan favorit tersimpan di database server.</p>';
   }
 
   /* =========================================================
@@ -1406,14 +1425,62 @@
     return /^\d{4,12}$/.test(p);
   }
 
-  function startSession(handle, name) {
-    state.session = { handle: handle, name: name || handle, at: Date.now() };
+  function cacheSession(user) {
+    state.session = { handle: user.handle, name: user.name, at: Date.now() };
     writeJSON(LS.session, state.session);
   }
 
-  function endSession() {
+  function clearSessionCache() {
     state.session = null;
     try { window.localStorage.removeItem(LS.session); } catch (e) { /* abaikan */ }
+  }
+
+  function applyAuth(data) {
+    if (!data || !data.user) { return; }
+    var localFavs = state.favs.slice();
+    cacheSession(data.user);
+
+    if (Array.isArray(data.favorites)) {
+      var serverFavs = data.favorites.slice();
+      var merged = serverFavs.slice();
+      localFavs.forEach(function (id) {
+        if (merged.indexOf(id) === -1) { merged.push(id); }
+      });
+      state.favs = merged;
+      saveFavs();
+
+      var extra = localFavs.filter(function (id) {
+        return serverFavs.indexOf(id) === -1;
+      });
+      if (extra.length) {
+        apiFetch('/api/favorites/bulk', {
+          method: 'POST',
+          body: JSON.stringify({ postIds: extra })
+        }).catch(function () { /* favorit tetap tersimpan lokal */ });
+      }
+    }
+
+    syncChrome();
+    render();
+  }
+
+  function restoreSession() {
+    apiFetch('/api/auth/me').then(function (data) {
+      applyAuth(data);
+    }).catch(function (err) {
+      if (err.status === 401) {
+        clearSessionCache();
+        syncChrome();
+        render();
+      }
+    });
+  }
+
+  function endSession() {
+    clearSessionCache();
+    state.favs = [];
+    saveFavs();
+    apiFetch('/api/auth/logout', { method: 'POST' }).catch(function () { /* sesi lokal tetap berakhir */ });
   }
 
 
@@ -1432,8 +1499,9 @@
     } catch (e) {
       parts = path.split('/').filter(Boolean);
     }
-    if (!parts.length) { return { name: 'beranda', parts: [] }; }
+    if (!parts.length) { return { name: 'landing', parts: [] }; }
     var head = String(parts[0]).toLowerCase();
+    if (head === 'beranda') { return { name: 'beranda', parts: [] }; }
     if (head === 'profil') { return { name: 'profil', parts: parts.slice(1) }; }
     if (head === 'toko') {
       return parts.length > 1
@@ -1810,7 +1878,7 @@
         break;
 
       case 'forgot-pin':
-        toast('PIN hanya tersimpan di perangkat ini. Buat akun baru lewat tab Klaim Handle.');
+        toast('PIN tidak bisa dipulihkan. Buat akun baru atau hubungi pengelola.');
         break;
 
       case 'logout':
@@ -1911,6 +1979,18 @@
         var nowOn;
         if (idx === -1) { state.favs.unshift(id); nowOn = true; } else { state.favs.splice(idx, 1); nowOn = false; }
         saveFavs();
+        if (state.session) {
+          var favRequest = nowOn
+            ? apiFetch('/api/favorites', { method: 'POST', body: JSON.stringify({ postId: id }) })
+            : apiFetch('/api/favorites/' + encodeURIComponent(id), { method: 'DELETE' });
+          favRequest.catch(function (err) {
+            if (err.status === 401) {
+              clearSessionCache();
+              syncChrome();
+              render();
+            }
+          });
+        }
         $$('[data-act="save"][data-id="' + id.replace(/"/g, '\\"') + '"]').forEach(function (b) {
           b.classList.toggle('is-on', nowOn);
           b.setAttribute('aria-pressed', nowOn ? 'true' : 'false');
@@ -1974,7 +2054,7 @@
       }
 
       case 'profil-demo':
-        goTo('#/profil/' + (CONF.demoHandle || 'zonauang'));
+        goTo('#/profil/' + (CONF.demoHandle || 'lapakkini'));
         break;
 
       case 'profil-clear':
@@ -2060,7 +2140,7 @@
         state.filters.q = t.value;
         if (state.route.name !== 'beranda') {
           saveFilters();
-          goTo('#/');
+          goTo('#/beranda');
           return;
         }
         var qf = $('#qField');
@@ -2102,17 +2182,22 @@
         var pin = $('#loginPin') ? $('#loginPin').value.trim() : '';
         if (!validHandle(handle)) { setLoginError('Handle hanya huruf, angka, dan garis bawah (2-15 karakter).'); return; }
         if (!validPin(pin)) { setLoginError('PIN minimal 4 digit angka.'); return; }
-        var acc = state.accounts[handle];
-        if (!acc) {
-          setLoginError('Handle @' + handle + ' belum diklaim. Pakai tab Klaim Handle untuk membuat akun demo.');
-          return;
-        }
-        if (String(acc.pin) !== pin) { setLoginError('PIN tidak cocok. Coba lagi.'); return; }
-        startSession(handle, acc.name || handle);
-        closeSheets();
-        syncChrome();
-        render();
-        toast('Selamat datang, @' + handle);
+        setLoginError('');
+        setFormBusy(form, true);
+        apiFetch('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ handle: handle, pin: pin })
+        }).then(function (data) {
+          setFormBusy(form, false);
+          closeSheets();
+          state.login.tab = 'masuk';
+          state.login.handle = handle;
+          applyAuth(data);
+          toast('Selamat datang, @' + handle);
+        }).catch(function (err) {
+          setFormBusy(form, false);
+          setLoginError(err.message || 'Gagal masuk. Coba lagi.');
+        });
         return;
       }
 
@@ -2121,16 +2206,23 @@
         var cp = $('#claimPin') ? $('#claimPin').value.trim() : '';
         if (!validHandle(ch)) { setLoginError('Handle hanya huruf, angka, dan garis bawah (2-15 karakter).'); return; }
         if (!validPin(cp)) { setLoginError('PIN minimal 4 digit angka.'); return; }
-        if (state.accounts[ch]) { setLoginError('Handle @' + ch + ' sudah diklaim di perangkat ini.'); return; }
         var prof = D.storeByHandle(ch);
-        state.accounts[ch] = { pin: cp, name: prof ? prof.name : ch, at: Date.now() };
-        writeJSON(LS.accounts, state.accounts);
-        startSession(ch, prof ? prof.name : ch);
-        closeSheets();
-        syncChrome();
-        state.login.tab = 'masuk';
-        render();
-        toast('Handle @' + ch + ' berhasil diklaim (demo)');
+        setLoginError('');
+        setFormBusy(form, true);
+        apiFetch('/api/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({ handle: ch, pin: cp, name: prof ? prof.name : ch })
+        }).then(function (data) {
+          setFormBusy(form, false);
+          closeSheets();
+          state.login.tab = 'masuk';
+          state.login.handle = ch;
+          applyAuth(data);
+          toast('Akun @' + ch + ' berhasil dibuat');
+        }).catch(function (err) {
+          setFormBusy(form, false);
+          setLoginError(err.message || 'Gagal membuat akun. Coba lagi.');
+        });
         return;
       }
     });
@@ -2170,14 +2262,15 @@
   function init() {
     var brandName = $('#brandName');
     var brandTagline = $('#brandTagline');
-    if (brandName) { brandName.textContent = CONF.siteName || 'Zona Uang'; }
+    if (brandName) { brandName.textContent = CONF.siteName || 'Lapak Kini'; }
     if (brandTagline) { brandTagline.textContent = CONF.tagline || 'Direktori lapak'; }
-    document.title = (CONF.siteName || 'Zona Uang') + ' — Direktori Lapak';
+    document.title = (CONF.siteName || 'Lapak Kini') + ' — Direktori Lapak';
 
-    if (brandName) { $('#app').setAttribute('data-site', CONF.siteName || 'Zona Uang'); }
+    if (brandName) { $('#app').setAttribute('data-site', CONF.siteName || 'Lapak Kini'); }
 
     bindEvents();
     routeChanged();
+    restoreSession();
 
     window.setTimeout(function () {
       var splash = $('#splash');

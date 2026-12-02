@@ -1,5 +1,5 @@
 /* =========================================================
-   js/data.js — data contoh DETERMINISTIK untuk Zona Uang.
+   js/data.js — data contoh DETERMINISTIK untuk Lapak Kini.
    Semua nama, handle, nomor, dan isi postingan di file ini
    adalah FIKSI. Tidak ada data dari situs mana pun.
    Generator memakai PRNG ber-seed tetap, jadi isinya selalu
@@ -290,10 +290,10 @@
   const OFFICIAL = {
     id: 's0',
     official: true,
-    name: 'Zona Uang',
-    handle: 'zonauang',
+    name: 'Lapak Kini',
+    handle: 'lapakkini',
     cat: 'jastip',
-    bio: 'Akun resmi direktori Zona Uang. Info aturan, jadwal kurasi, dan pengumuman.',
+    bio: 'Akun resmi direktori Lapak Kini. Info aturan, jadwal kurasi, dan pengumuman.',
     location: 'Jakarta',
     verified: true,
     siapOrder: false,
@@ -303,7 +303,7 @@
     joined: '2023-04-11',
     hue: 32,
     wa: fakeWhatsapp(0),
-    website: 'https://contoh.id/zonauang',
+    website: 'https://contoh.id/lapakkini',
     rating: 4.9
   };
 
@@ -362,9 +362,9 @@
   function makeBody(cat, kind, title, detail, extra) {
     const c = CONTENT[cat];
     if (kind === 'cari') {
-      return 'Cari ' + title.toLowerCase() + '. ' + detail + '. ' + pick(BRIEF_CARI) + ' #zonauang #zonajajan #' + c.tag;
+      return 'Cari ' + title.toLowerCase() + '. ' + detail + '. ' + pick(BRIEF_CARI) + ' #lapakkini #lapakbaru #' + c.tag;
     }
-    return detail + '. ' + extra + '. ' + pick(BRIEF_JUAL) + ' #zonauang #' + c.tag;
+    return detail + '. ' + extra + '. ' + pick(BRIEF_JUAL) + ' #lapakkini #' + c.tag;
   }
 
   function makePost(i, store, opts) {
