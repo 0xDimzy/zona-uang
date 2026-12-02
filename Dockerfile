@@ -11,6 +11,7 @@ COPY css ./css
 COPY js ./js
 COPY icons ./icons
 COPY server.js ./
+COPY scripts ./scripts
 
 EXPOSE 8080
 

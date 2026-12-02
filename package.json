@@ -5,7 +5,8 @@
   "description": "Lapak Kini — direktori lapak dengan login dan database pengguna",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "reset": "node scripts/reset-db.js"
   },
   "engines": {
     "node": ">=22"

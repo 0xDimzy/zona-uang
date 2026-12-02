@@ -122,12 +122,8 @@
     }
   }
 
-  function dmLink(handle) {
-    return (CONF.dmBaseUrl || 'https://x.com/messages/compose?recipient=') + encodeURIComponent('@' + handle);
-  }
-
-  function waLink(number) {
-    return number && number.indexOf('http') === 0 ? number : (CONF.whatsapp.link || '#');
+  function dmAction(handle) {
+    return '<button class="act" type="button" data-act="dm-open" data-handle="' + esc(handle) + '">' + icon('chat') + '<span>DM</span></button>';
   }
 
   function apiFetch(url, options) {
@@ -219,10 +215,20 @@
     toko: { q: '' },
     store: { handle: '', tab: 'lapak', filter: 'semua' },
     login: { tab: 'masuk', error: '', notice: '', handle: '' },
+    dm: { handle: '', afterLogin: '' },
+    catalogError: '',
     zoom: { id: '', index: 0 }
   };
 
   (function hydrate() {
+    try {
+      Object.keys(window.localStorage).forEach(function (key) {
+        if (key.indexOf('lapakkini.v1.') === 0 || key.indexOf('zonauang.') === 0) {
+          window.localStorage.removeItem(key);
+        }
+      });
+    } catch (e) { /* mode privat */ }
+
     var saved = readJSON(LS.filters, null);
     if (saved && typeof saved === 'object') {
       Object.keys(DEFAULT_FILTERS).forEach(function (k) {
@@ -451,8 +457,7 @@
       '<button class="act act--save' + (saved ? ' is-on' : '') + '" type="button" data-act="save" data-id="' + esc(p.id) + '" aria-pressed="' + (saved ? 'true' : 'false') + '">' +
       icon('heart') + '<span>' + (saved ? 'Tersimpan' : 'Simpan') + '</span></button>' +
       '<a class="act" href="#/profil/' + esc(p.handle) + '">' + icon('user') + '<span>Profil</span></a>' +
-      '<a class="act" href="' + esc(dmLink(p.handle)) + '" target="_blank" rel="noopener noreferrer">' + icon('chat') + '<span>DM</span></a>' +
-      '<a class="act act--x" href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer">X ↗</a>' +
+      dmAction(p.handle) +
       '</div>';
   }
 
@@ -570,6 +575,13 @@
     if (state.view === 'swipe') { return deckHtml(list, total); }
 
     if (!total) {
+      if (!allPosts().length) {
+        return emptyHtml(
+          state.catalogError ? 'Katalog belum tersedia' : 'Belum ada lapak',
+          state.catalogError || 'Lapak akan tampil di sini setelah datanya dimasukkan ke database.',
+          '', ''
+        );
+      }
       return emptyHtml('Belum ada lapak yang cocok', 'Coba kata kunci lain atau reset filter yang aktif.', 'Reset semua filter', 'reset-all');
     }
 
@@ -590,6 +602,13 @@
 
   function deckHtml(list, total) {
     if (!total) {
+      if (!allPosts().length) {
+        return emptyHtml(
+          state.catalogError ? 'Katalog belum tersedia' : 'Belum ada lapak',
+          state.catalogError || 'Lapak akan tampil di sini setelah datanya dimasukkan ke database.',
+          '', ''
+        );
+      }
       return emptyHtml('Deck kosong', 'Tidak ada lapak untuk digeser. Coba ubah filter dulu.', 'Reset semua filter', 'reset-all');
     }
     var i = Math.min(state.deckIndex, total - 1);
@@ -631,7 +650,7 @@
 
   function footerHtml() {
     return '<footer class="site-footer">' +
-      '<p><strong>Lapak Kini</strong> — alat independen untuk edukasi, tidak berafiliasi dengan X. Seluruh data pada situs ini adalah contoh (dummy).</p>' +
+      '<p><strong>Lapak Kini</strong> — alat independen untuk edukasi, tidak berafiliasi dengan X. Data lapak dibaca dari database; transaksi dilakukan di luar situs.</p>' +
       '<p><a class="footer-link" href="#/">Tentang Lapak Kini →</a></p>' +
       '<p class="footer-warn">Tips aman: gunakan rekening bersama / escrow, jangan mengirim uang langsung ke rekening pribadi, dan waspadai penipuan. <a href="#/beranda" style="color:inherit;text-decoration:underline">kembali ke beranda</a></p>' +
       '</footer>';
@@ -660,12 +679,15 @@
         '</a>';
     }).join('');
 
+    var featuredBlock = featured || '<p class="lp-empty">Belum ada lapak di database. Data akan muncul di sini setelah diisi.</p>';
+    var tokoLabel = D.stores.length ? 'Lihat ' + D.stores.length + ' toko' : 'Lihat toko';
+
     var faqs = [
       ['Apa itu Lapak Kini?', 'Direktori lapak berbasis postingan. Kami mengumpulkan lapak jual, cari, jasa, dan jastip dalam satu indeks yang bisa disaring.'],
       ['Apakah transaksi diproses di sini?', 'Tidak. Lapak Kini hanya alat penelusuran. Pembayaran dan kesepakatan dilakukan langsung antara pembeli dan penjual.'],
-      ['Apakah data lapak sudah asli?', 'Belum. Seluruh lapak, toko, harga, dan handle di versi ini adalah data contoh yang dibuat deterministik.'],
+      ['Dari mana data lapaknya?', 'Dari database Lapak Kini. Jika tabel lapak masih kosong, feed akan menampilkan keadaan kosong sampai data dimasukkan.'],
       ['Bagaimana akun dan PIN disimpan?', 'Akun tersimpan di PostgreSQL, PIN di-hash dengan scrypt, dan sesi memakai cookie HttpOnly. Ini proyek contoh; jangan pakai PIN penting.'],
-      ['Bisakah dipakai sebagai aplikasi Android?', 'Bisa. Frontend dapat dibungkus Capacitor atau WebView, tetapi login memerlukan server dan database yang berjalan.'],
+      ['Bisakah dipakai sebagai aplikasi Android?', 'Bisa. Frontend dapat dibungkus Capacitor atau WebView, tetapi login dan data memerlukan server yang berjalan.'],
       ['Bagaimana menghindari penipuan?', 'Gunakan rekening bersama atau escrow, simpan bukti transaksi, dan jangan mengirim uang langsung ke rekening pribadi.']
     ].map(function (row, i) {
       return '<details class="lp-faq"><summary><span>' + ('0' + (i + 1)).slice(-2) + '</span>' + esc(row[0]) + '<b>+</b></summary><p>' + esc(row[1]) + '</p></details>';
@@ -679,10 +701,10 @@
       '<p>Satu indeks untuk lapak jual, cari, jasa, dan jastip. Dibaca cepat, disaring jelas, tanpa perlu membuka sepuluh tab.</p>' +
       '<div class="lp-actions">' +
       '<a class="lp-btn lp-btn--primary" href="#/beranda">Jelajahi direktori <span>→</span></a>' +
-      '<a class="lp-btn lp-btn--link" href="#/toko">Lihat 40 toko</a>' +
+      '<a class="lp-btn lp-btn--link" href="#/toko">' + esc(tokoLabel) + '</a>' +
       '</div>' +
       '<div class="lp-stats">' +
-      '<div><strong>' + D.posts.length + '</strong><span>lapak contoh</span></div>' +
+      '<div><strong>' + D.posts.length + '</strong><span>lapak terdaftar</span></div>' +
       '<div><strong>' + D.stores.length + '</strong><span>toko terdaftar</span></div>' +
       '<div><strong>' + D.categories.length + '</strong><span>kategori</span></div>' +
       '</div>' +
@@ -691,7 +713,7 @@
       '<div class="lp-index-head"><span>INDEKS HARI INI</span><span>01—05</span></div>' +
       '<h2>Kategori yang paling dicari.</h2>' +
       '<ol>' + indexRows + '</ol>' +
-      '<div class="lp-index-foot"><span>Diperbarui lokal</span><span class="lp-mark">LK</span></div>' +
+      '<div class="lp-index-foot"><span>Dari database</span><span class="lp-mark">LK</span></div>' +
       '</aside>' +
       '</section>' +
 
@@ -699,7 +721,7 @@
 
       '<section class="lp-section lp-featured">' +
       '<div class="lp-section-head"><div><span class="lp-eyebrow">PILIHAN HARI INI</span><h2>Lapak yang layak dibuka.</h2></div><a class="lp-link" href="#/beranda">Semua lapak →</a></div>' +
-      '<div class="lp-items">' + featured + '</div>' +
+      '<div class="lp-items">' + featuredBlock + '</div>' +
       '</section>' +
 
       '<section class="lp-dark">' +
@@ -747,7 +769,7 @@
       '<div class="lp-footer-grid">' +
       '<div><h3>Lapak Kini</h3><p>Direktori lapak harian untuk jual, cari, jasa, dan jastip.</p></div>' +
       '<div><h4>Jelajahi</h4><a href="#/beranda">Direktori</a><a href="#/toko">Toko</a><a href="#/profil">Profil</a><a href="#/">Tentang</a></div>' +
-      '<div><h4>Catatan</h4><span>Data contoh</span><span>Tidak berafiliasi dengan X</span><span>Gunakan escrow</span></div>' +
+      '<div><h4>Catatan</h4><span>Data dari database</span><span>Tidak berafiliasi dengan X</span><span>Gunakan escrow</span></div>' +
       '</div>' +
       '<div class="lp-footer-end"><span>© 2026 Lapak Kini</span><span>Dibuat untuk eksplorasi</span></div>' +
       '</footer>';
@@ -787,7 +809,7 @@
     return '<div class="profile-search">' +
       '<div class="search' + (state.profil.handle ? ' has-value' : '') + '">' +
       '<svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
-      '<input id="profilField" type="search" placeholder="Cari handle, mis. ' + esc(CONF.demoHandle || 'lapakkini') + '" value="' + esc(state.profil.handle) + '" autocomplete="off" enterkeyhint="search" aria-label="Cari handle" />' +
+      '<input id="profilField" type="search" placeholder="Cari handle…" value="' + esc(state.profil.handle) + '" autocomplete="off" enterkeyhint="search" aria-label="Cari handle" />' +
       '<button class="search-clear" type="button" data-act="profil-clear" aria-label="Hapus">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
       '</button>' +
@@ -813,14 +835,14 @@
     var handle = String(state.profil.handle || '').replace(/^@/, '').toLowerCase();
     if (!handle) {
       return '<div class="page-pad">' +
-        emptyHtml('Cari profil lapak', 'Masukkan handle untuk melihat profil, statistik, dan postingannya. Contoh: ' + (CONF.demoHandle || 'lapakkini') + '.', 'Lihat contoh profil', 'profil-demo') +
+        emptyHtml('Cari profil lapak', 'Masukkan handle untuk melihat profil, statistik, dan postingannya.', '', '') +
         '</div>';
     }
 
     var prof = D.storeByHandle(handle);
     if (!prof) {
       return '<div class="page-pad">' +
-        emptyHtml('Profil tidak ditemukan', 'Tidak ada akun @' + handle + ' di direktori ini. Coba handle lain.', 'Coba ' + (CONF.demoHandle || 'lapakkini'), 'profil-demo') +
+        emptyHtml('Profil tidak ditemukan', 'Tidak ada akun @' + handle + ' di direktori ini. Coba handle lain.', '', '') +
         '</div>';
     }
 
@@ -867,7 +889,7 @@
      ========================================================= */
   function storeCardHtml(s) {
     var n = D.storePostCount(s.handle);
-    var wa = s.wa && s.wa.link ? s.wa.link : (CONF.whatsapp.link || '#');
+    var wa = s.wa && s.wa.link ? s.wa.link : '';
     return '<article class="card store-card">' +
       '<div class="store-top">' +
       avatarHtml(s.name, s.hue) +
@@ -886,7 +908,7 @@
       '</div>' +
       '<p class="store-bio">' + esc(s.bio) + '</p>' +
       '<div class="chip-row">' +
-      '<a class="contact-chip" href="' + esc(wa) + '" target="_blank" rel="noopener noreferrer">' + icon('wa') + 'WhatsApp</a>' +
+      (wa ? '<a class="contact-chip" href="' + esc(wa) + '" target="_blank" rel="noopener noreferrer">' + icon('wa') + 'WhatsApp</a>' : '') +
       (s.website
         ? '<a class="contact-chip" href="' + esc(s.website) + '" target="_blank" rel="noopener noreferrer">' + icon('link') + esc(String(s.website).replace('https://', '')) + '</a>'
         : '') +
@@ -894,8 +916,8 @@
       '<div class="store-actions">' +
       '<a class="act" href="#/profil/' + esc(s.handle) + '">' + icon('user') + '<span>Profil</span></a>' +
       '<button class="act" type="button" data-act="copy" data-text="' + esc('@' + s.handle) + '">Salin handle</button>' +
-      '<a class="act" href="' + esc(dmLink(s.handle)) + '" target="_blank" rel="noopener noreferrer">' + icon('chat') + '<span>DM</span></a>' +
-      '<a class="act" href="#/toko/' + esc(s.handle) + '">Lihat Toko ↗</a>' +
+      dmAction(s.handle) +
+      '<a class="act" href="#/toko/' + esc(s.handle) + '">Lihat Toko →</a>' +
       '</div>' +
       '</article>';
   }
@@ -919,7 +941,14 @@
       '</div>' +
       '</div>' +
       '<div class="feed" style="padding-top:14px">' +
-      (list.length ? list.map(storeCardHtml).join('') : emptyHtml('Toko tidak ditemukan', 'Coba kata kunci lain.', 'Hapus pencarian', 'toko-clear')) +
+      (list.length
+        ? list.map(storeCardHtml).join('')
+        : emptyHtml(
+            D.stores.length ? 'Toko tidak ditemukan' : 'Belum ada toko',
+            D.stores.length ? 'Coba kata kunci lain.' : 'Toko akan muncul setelah akun atau data toko masuk ke database.',
+            D.stores.length ? 'Hapus pencarian' : '',
+            D.stores.length ? 'toko-clear' : ''
+          )) +
       '</div>' +
       footerHtml();
   }
@@ -952,7 +981,7 @@
       return true;
     });
 
-    var wa = s.wa && s.wa.link ? s.wa.link : (CONF.whatsapp.link || '#');
+    var wa = s.wa && s.wa.link ? s.wa.link : '';
 
     var html = '<div class="crumbs"><a href="#/beranda">Beranda</a><span>/</span><a href="#/toko">Toko</a><span>/</span><span>@' + esc(s.handle) + '</span></div>';
 
@@ -971,8 +1000,8 @@
       '</div>' +
       '<p class="store-bio" style="margin-top:10px">' + esc(s.bio) + '</p>' +
       '<div class="hero-actions">' +
-      '<a class="act" href="' + esc(dmLink(s.handle)) + '" target="_blank" rel="noopener noreferrer">' + icon('chat') + '<span>DM</span></a>' +
-      '<a class="act" href="' + esc(wa) + '" target="_blank" rel="noopener noreferrer">' + icon('wa') + '<span>WhatsApp</span></a>' +
+      dmAction(s.handle) +
+      (wa ? '<a class="act" href="' + esc(wa) + '" target="_blank" rel="noopener noreferrer">' + icon('wa') + '<span>WhatsApp</span></a>' : '') +
       '<a class="act" href="#/profil/' + esc(s.handle) + '">' + icon('user') + '<span>Profil</span></a>' +
       '<button class="act" type="button" data-act="copy-link">' + icon('link') + '<span>Salin Link</span></button>' +
       '</div>' +
@@ -985,10 +1014,14 @@
       '</div>';
 
     if (tab === 'testimoni') {
-      html += '<div class="feed" style="padding-top:12px">' + testi.map(function (t) {
-        return '<div class="testi"><p>“' + esc(t.text) + '”</p>' +
-          '<div class="testi-by"><span>' + esc(t.by) + ' · ' + esc(t.at) + '</span><span class="stars">' + '★★★★★'.slice(0, t.stars) + '</span></div></div>';
-      }).join('') + '</div>';
+      html += '<div class="feed" style="padding-top:12px">' +
+        (testi.length
+          ? testi.map(function (t) {
+              return '<div class="testi"><p>“' + esc(t.text) + '”</p>' +
+                '<div class="testi-by"><span>' + esc(t.by) + ' · ' + esc(t.at) + '</span><span class="stars">' + '★★★★★'.slice(0, t.stars) + '</span></div></div>';
+            }).join('')
+          : emptyHtml('Belum ada testimoni', 'Testimoni tampil setelah pembeli mengirimkannya.', '', '')) +
+        '</div>';
     } else {
       html += '<div class="page-head" style="justify-content:space-between;padding-top:12px">' +
         '<div class="feed-live"><span class="dot-live" aria-hidden="true"></span><span>' + list.length + ' lapak</span></div>' +
@@ -1161,10 +1194,12 @@
       '<div class="option-row">' + catHtml + '</div>' +
       '</div>' +
 
-      '<div class="filter-group">' +
-      '<p class="filter-label">Layanan &amp; Brand populer <span>pilih satu</span></p>' +
-      '<div class="brand-grid">' + brandHtml + '</div>' +
-      '</div>' +
+      (D.brands.length
+        ? '<div class="filter-group">' +
+          '<p class="filter-label">Layanan &amp; Brand populer <span>pilih satu</span></p>' +
+          '<div class="brand-grid">' + brandHtml + '</div>' +
+          '</div>'
+        : '') +
 
       '<div class="filter-group">' +
       '<p class="filter-label">Tipe &amp; Kurasi</p>' +
@@ -1286,6 +1321,13 @@
     if (msg) { box.removeAttribute('hidden'); } else { box.setAttribute('hidden', 'hidden'); }
   }
 
+  function setDmError(msg) {
+    var box = $('#dmError');
+    if (!box) { return; }
+    box.textContent = msg || '';
+    if (msg) { box.removeAttribute('hidden'); } else { box.setAttribute('hidden', 'hidden'); }
+  }
+
   function setFormBusy(form, busy) {
     var btn = form ? form.querySelector('button[type="submit"]') : null;
     if (!btn) { return; }
@@ -1324,7 +1366,86 @@
   }
 
   /* =========================================================
-     13. Lightbox
+     13. Pesan langsung (DM) di dalam situs
+     ========================================================= */
+  function renderDmSheet() {
+    var body = $('#dmBody');
+    var sub = $('#dmSub');
+    if (!body) { return; }
+    var handle = state.dm.handle;
+
+    if (sub) {
+      sub.textContent = handle ? 'Pesan ke @' + handle + ' · tetap di Lapak Kini' : 'Pesan tetap di Lapak Kini';
+    }
+
+    if (!state.session) {
+      body.innerHTML =
+        '<p class="dm-empty">Masuk dulu untuk mengirim pesan langsung.</p>' +
+        '<button class="btn-primary" type="button" data-act="login-open" style="width:100%">Masuk atau klaim handle</button>';
+      return;
+    }
+
+    body.innerHTML =
+      '<div class="dm-thread" id="dmThread"><p class="dm-empty">Memuat pesan…</p></div>' +
+      '<form class="dm-form" id="dmForm" novalidate>' +
+      '<p class="form-error" id="dmError" hidden></p>' +
+      '<div class="dm-input-row">' +
+      '<input id="dmInput" name="message" type="text" maxlength="1000" placeholder="Tulis pesan…" autocomplete="off" aria-label="Tulis pesan" />' +
+      '<button class="btn-primary" type="submit">Kirim</button>' +
+      '</div>' +
+      '</form>';
+
+    loadDm();
+  }
+
+  function loadDm() {
+    var thread = $('#dmThread');
+    if (!thread || !state.dm.handle) { return; }
+
+    apiFetch('/api/messages/' + encodeURIComponent(state.dm.handle)).then(function (data) {
+      var list = data.messages || [];
+      if (!list.length) {
+        thread.innerHTML = '<p class="dm-empty">Belum ada pesan. Mulai percakapan dengan @' + esc(state.dm.handle) + '.</p>';
+        return;
+      }
+      thread.innerHTML = list.map(function (m) {
+        var mine = state.session && m.from === state.session.handle;
+        return '<div class="dm-msg' + (mine ? ' dm-msg--me' : '') + '">' +
+          '<p>' + esc(m.body) + '</p>' +
+          '<span>' + esc(relTime(m.minutesAgo)) + '</span>' +
+          '</div>';
+      }).join('');
+      thread.scrollTop = thread.scrollHeight;
+    }).catch(function (err) {
+      if (err.status === 401) {
+        clearSessionCache();
+        renderDmSheet();
+        return;
+      }
+      thread.innerHTML = '<p class="form-error">' + esc(err.message || 'Gagal memuat pesan.') + '</p>';
+    });
+  }
+
+  function openDm(handle) {
+    var target = normalizeHandle(handle);
+    if (!target) { return; }
+    state.dm.handle = target;
+
+    if (!state.session) {
+      toast('Masuk dulu untuk mengirim pesan');
+      state.dm.afterLogin = target;
+      state.login.tab = 'masuk';
+      renderLoginSheet();
+      openSheet('loginSheet');
+      return;
+    }
+
+    renderDmSheet();
+    openSheet('dmSheet');
+  }
+
+  /* =========================================================
+     14. Lightbox
      ========================================================= */
   function findPost(id) {
     var all = state.newBatch.concat(D.posts);
@@ -1381,7 +1502,7 @@
   /* =========================================================
      14. Sheet buka / tutup
      ========================================================= */
-  var SHEETS = ['filterSheet', 'loginSheet', 'accountSheet'];
+  var SHEETS = ['filterSheet', 'loginSheet', 'accountSheet', 'dmSheet'];
 
   function openSheet(id) {
     SHEETS.forEach(function (s) {
@@ -1462,6 +1583,13 @@
 
     syncChrome();
     render();
+
+    if (state.dm.afterLogin) {
+      state.dm.handle = state.dm.afterLogin;
+      state.dm.afterLogin = '';
+      renderDmSheet();
+      openSheet('dmSheet');
+    }
   }
 
   function restoreSession() {
@@ -1473,6 +1601,18 @@
         syncChrome();
         render();
       }
+    });
+  }
+
+  function loadCatalog() {
+    return apiFetch('/api/catalog').then(function (data) {
+      D.setCatalog(data);
+      state.catalogError = '';
+      return true;
+    }).catch(function (err) {
+      D.setCatalog({ stores: [], posts: [] });
+      state.catalogError = err.message || 'Gagal memuat katalog.';
+      return false;
     });
   }
 
@@ -1678,34 +1818,6 @@
   function hideNewBanner() {
     var box = $('#newBanner');
     if (box) { box.classList.remove('is-on'); }
-  }
-
-  function makeNewPosts(count) {
-    var pool = D.posts.slice(0, 90);
-    var made = 0;
-    for (var i = 0; i < count; i++) {
-      var src = pool[Math.floor(Math.random() * pool.length)];
-      if (!src) { continue; }
-      var clone = {};
-      Object.keys(src).forEach(function (k) { clone[k] = src[k]; });
-      clone.id = src.id + '-n' + Date.now() + '_' + i;
-      clone.minutesAgo = 0;
-      clone.counts = { reply: 0, repost: 0, like: Math.floor(Math.random() * 6) };
-      state.pendingPosts.unshift(clone);
-      made++;
-    }
-    if (state.pendingPosts.length > 8) { state.pendingPosts = state.pendingPosts.slice(0, 8); }
-    return made;
-  }
-
-  function startBannerTimer() {
-    var interval = CONF.newBannerInterval || 22000;
-    window.setInterval(function () {
-      if (state.pendingPosts.length >= 6) { return; }
-      var n = 1 + Math.floor(Math.random() * 3);
-      makeNewPosts(n);
-      showNewBanner();
-    }, interval);
   }
 
   /* =========================================================
@@ -2016,6 +2128,10 @@
         openLightbox(el.getAttribute('data-id'), Number(el.getAttribute('data-idx')) || 0);
         break;
 
+      case 'dm-open':
+        openDm(el.getAttribute('data-handle'));
+        break;
+
       case 'lightbox-close':
         closeLightbox();
         break;
@@ -2054,7 +2170,7 @@
       }
 
       case 'profil-demo':
-        goTo('#/profil/' + (CONF.demoHandle || 'lapakkini'));
+        goTo('#/profil/');
         break;
 
       case 'profil-clear':
@@ -2177,6 +2293,27 @@
       if (!form || !form.id) { return; }
       e.preventDefault();
 
+      if (form.id === 'dmForm') {
+        var dmInput = $('#dmInput');
+        var dmText = dmInput ? dmInput.value.trim() : '';
+        if (!state.session) { setDmError('Masuk dulu untuk mengirim pesan.'); return; }
+        if (!dmText) { setDmError('Pesan tidak boleh kosong.'); return; }
+        setDmError('');
+        setFormBusy(form, true);
+        apiFetch('/api/messages', {
+          method: 'POST',
+          body: JSON.stringify({ to: state.dm.handle, body: dmText })
+        }).then(function () {
+          setFormBusy(form, false);
+          if (dmInput) { dmInput.value = ''; }
+          loadDm();
+        }).catch(function (err) {
+          setFormBusy(form, false);
+          setDmError(err.message || 'Pesan gagal dikirim.');
+        });
+        return;
+      }
+
       if (form.id === 'loginForm') {
         var handle = normalizeHandle($('#loginHandle') ? $('#loginHandle').value : '');
         var pin = $('#loginPin') ? $('#loginPin').value.trim() : '';
@@ -2218,6 +2355,7 @@
           state.login.tab = 'masuk';
           state.login.handle = ch;
           applyAuth(data);
+          loadCatalog().then(function () { render(); });
           toast('Akun @' + ch + ' berhasil dibuat');
         }).catch(function (err) {
           setFormBusy(form, false);
@@ -2271,14 +2409,16 @@
     bindEvents();
     routeChanged();
     restoreSession();
+    loadCatalog().then(function () {
+      render();
+      syncChrome();
+    });
 
     window.setTimeout(function () {
       var splash = $('#splash');
       if (splash) { splash.classList.add('is-hidden'); }
       state.ready = true;
     }, 850);
-
-    startBannerTimer();
   }
 
   if (document.readyState === 'loading') {
